@@ -1,137 +1,139 @@
-# Prix des maisons et performance énergétique dans l'Oise
+# House prices and energy performance in the Oise department (France)
 
-Ce projet croise les ventes immobilières (DVF) et les diagnostics de performance énergétique (DPE de l'ADEME) pour mesurer combien une mauvaise étiquette énergie fait baisser le prix d'une maison dans l'Oise, entre juillet 2021 et juin 2026.
+This project combines French property sales (DVF) with energy performance certificates (DPE, published by ADEME) to measure how much a poor energy rating lowers the price of a house in the Oise department, between July 2021 and June 2026.
 
-**[Voir le tableau de bord sur Tableau Public](https://public.tableau.com/app/profile/furkan.mutlu/viz/PrixdesmaisonsetDPEdanslOise/Tableaudebord)**
+**[View the dashboard on Tableau Public](https://public.tableau.com/app/profile/furkan.mutlu/viz/PrixdesmaisonsetDPEdanslOise/Tableaudebord)** (in French)
 
-![Tableau de bord](images/tableau-de-bord.png)
+![Dashboard](images/tableau-de-bord.png)
 
-## Résultat principal
+## Key finding
 
-> À caractéristiques comparables (période de construction, surface, commune, année de vente), une maison classée **G** se vend **11,6 % moins cher au m²** qu'une maison classée D (intervalle de confiance à 95 % : de −13,7 % à −9,5 %, sur 11 844 ventes).
+> All else being equal (construction period, floor area, municipality, year of sale), a house rated **G** sells for **11.6% less per m²** than a house rated D (95% confidence interval: −13.7% to −9.5%, based on 11,844 sales).
 
-| Étiquette | Écart brut (médianes) | Écart à caractéristiques égales | Intervalle à 95 % |
+The DPE rates homes from A (most energy efficient) to G (least efficient). Since 2025, G-rated homes can no longer be offered for rent in France, and F-rated homes will follow.
+
+| Rating | Raw gap (medians) | Gap, all else being equal | 95% interval |
 |---|---|---|---|
-| A-B | +12,1 % (A), +4,9 % (B) | +4,4 % | +1,4 % à +7,5 % |
-| C | 0,0 % | +1,4 % | −0,2 % à +3,0 % |
-| D | référence | référence | |
-| E | −1,8 % | −2,4 % | −3,8 % à −1,1 % |
-| F | −8,1 % | −8,1 % | −10,0 % à −6,3 % |
-| G | −12,0 % | −11,6 % | −13,7 % à −9,5 % |
+| A-B | +12.1% (A), +4.9% (B) | +4.4% | +1.4% to +7.5% |
+| C | 0.0% | +1.4% | −0.2% to +3.0% |
+| D | reference | reference | |
+| E | −1.8% | −2.4% | −3.8% to −1.1% |
+| F | −8.1% | −8.1% | −10.0% to −6.3% |
+| G | −12.0% | −11.6% | −13.7% to −9.5% |
 
-Ce qu'il faut retenir :
-- **Le marché pénalise surtout les passoires (F et G).** De B à E, les écarts sont faibles. C ne se distingue pas de D.
-- **La prime des maisons A s'explique surtout par leur âge.** Elle passe de +12 % en brut à +4,4 % une fois la période de construction prise en compte : les maisons A sont en majorité récentes.
-- **Pour G, l'écart brut et l'écart corrigé sont proches**, car deux effets se compensent. Les maisons G sont plus anciennes et situées dans des communes moins chères, ce qui gonfle la décote. Elles sont aussi plus petites, ce qui la réduit, car le prix au m² baisse avec la surface.
+What this shows:
+- **The market mostly penalises the worst-rated homes (F and G).** From B to E, the gaps are small, and C is not significantly different from D.
+- **The premium of A-rated houses is mostly explained by their age.** It drops from +12% (raw) to +4.4% once the construction period is accounted for: most A-rated houses are recent.
+- **For G, the raw and adjusted gaps are close** because two effects cancel out. G-rated houses are older and located in cheaper municipalities, which inflates the discount. They are also smaller, which reduces it, since the price per m² falls as floor area grows.
 
-## Démarche
+## Approach
 
 ```mermaid
 flowchart LR
-    A["DVF géolocalisé<br/>20 millions de lignes"] --> C["Extraction et nettoyage<br/>28 933 ventes de maisons"]
-    B["API DPE de l'ADEME<br/>158 581 DPE"] --> D
-    C --> D["Jointure spatiale<br/>11 844 ventes reliées"]
-    D --> E[("PostgreSQL<br/>tables ventes et dpe")]
-    E --> F["Analyses SQL"]
-    D --> G["Régression et<br/>modèle de prédiction"]
-    E --> H["Export CSV<br/>Tableau Public"]
+    A["Geolocated DVF<br/>20 million rows"] --> C["Extraction and cleaning<br/>28,933 house sales"]
+    B["ADEME DPE API<br/>158,581 certificates"] --> D
+    C --> D["Spatial join<br/>11,844 matched sales"]
+    D --> E[("PostgreSQL<br/>sales and dpe tables")]
+    E --> F["SQL analysis"]
+    D --> G["Regression and<br/>prediction model"]
+    E --> H["CSV export<br/>Tableau Public"]
 ```
 
 ### 1. Extraction
 
-- **DVF :** le fichier géolocalisé national sur 5 ans (581 Mo, 20 065 182 lignes) est lu par blocs de 500 000 lignes pour ne garder que l'Oise (199 650 lignes). Script : `src/extraire_dvf_oise.py`.
-- **DPE :** les 158 581 DPE de logements existants de l'Oise sont récupérés depuis l'API de l'ADEME, avec pagination et nouvelle tentative en cas de limite de requêtes (erreur 429). Script : `src/extraire_dpe_oise.py`.
+- **DVF:** the national geolocated file covering 5 years (581 MB, 20,065,182 rows) is read in chunks of 500,000 rows, keeping only the Oise (199,650 rows). Script: `src/extraire_dvf_oise.py`.
+- **DPE:** the 158,581 certificates for existing homes in the Oise are retrieved from the ADEME API, with pagination and a retry when the rate limit is hit (HTTP 429). Script: `src/extraire_dpe_oise.py`.
 
-### 2. Nettoyage
+### 2. Cleaning
 
-Sur les 30 100 ventes simples d'une maison, 28 933 sont conservées (96,1 %) :
+Out of 30,100 single-house sales, 28,933 are kept (96.1%):
 
-| Règle | Ventes retirées |
+| Rule | Sales removed |
 |---|---|
-| Prix manquant | 93 |
-| Coordonnées manquantes | 351 |
-| Surface hors de 20 à 400 m² | 50 |
-| Prix inférieur à 15 000 € | 82 |
-| Prix au m² hors de 538 à 5 500 € (1er et 99e centiles) | 591 |
+| Missing price | 93 |
+| Missing coordinates | 351 |
+| Floor area outside 20 to 400 m² | 50 |
+| Price below €15,000 | 82 |
+| Price per m² outside €538 to €5,500 (1st and 99th percentiles) | 591 |
 
-L'écart-type du prix au m² passe de 3 158 € à 876 €, alors que la médiane reste stable (2 248 €). Les règles retirent les anomalies sans déformer le marché.
+The standard deviation of the price per m² drops from €3,158 to €876, while the median stays stable (€2,248). The rules remove anomalies without distorting the market.
 
-### 3. Jointure spatiale
+### 3. Spatial join
 
-Il n'existe pas d'identifiant commun entre une vente et un DPE. Pour chaque vente, je cherche les DPE de maisons situés à moins de 50 m (`BallTree` de scikit-learn, distance haversine), puis je ne garde que ceux qui respectent trois règles :
-- même commune ;
-- DPE établi avant la vente ;
-- surface à 10 % près.
+There is no shared identifier between a sale and a certificate. For each sale, I look for house certificates within 50 m (scikit-learn `BallTree`, haversine distance), then keep only those that meet three rules:
+- same municipality;
+- certificate issued before the sale;
+- floor area within 10%.
 
-S'il reste plusieurs candidats, je prends celui dont la surface est la plus proche, puis le plus proche en distance. Les DPE remplacés par un plus récent sont exclus.
+If several candidates remain, I keep the one with the closest floor area, then the closest distance. Certificates replaced by a newer one are excluded.
 
-**Résultat : 11 844 ventes reliées à un DPE (40,9 %).** Les correspondances sont serrées : distance médiane de 18 m, écart de surface médian de 3 %. Les ventes reliées sont représentatives du marché : leur prix médian au m² (2 236 €) est proche de celui des ventes non reliées (2 261 €).
+**Result: 11,844 sales matched to a certificate (40.9%).** Matches are tight: median distance of 18 m, median floor area gap of 3%. Matched sales are representative of the market: their median price per m² (€2,236) is close to that of unmatched sales (€2,261).
 
-### 4. Base PostgreSQL
+### 4. PostgreSQL database
 
-`src/charger_postgres.py` charge deux tables reliées :
-- `ventes` : une ligne par vente, clé primaire `id_mutation` ;
-- `dpe` : une ligne par vente reliée, avec une clé étrangère vers `ventes`.
+`src/charger_postgres.py` loads two related tables:
+- `ventes` (sales): one row per sale, primary key `id_mutation`;
+- `dpe`: one row per matched sale, with a foreign key to `ventes`.
 
-Une vue `v_ventes_dpe` ajoute le prix au m² et l'année de vente. Le mot de passe n'est jamais écrit dans le code : il est lu dans la variable d'environnement `PGPASSWORD`, ou demandé à l'exécution.
+A view, `v_ventes_dpe`, adds the price per m² and the year of sale. The password is never written in the code: it is read from the `PGPASSWORD` environment variable, or prompted at runtime.
 
-### 5. Analyses SQL
+### 5. SQL analysis
 
-`sql/analyses.sql` contient quatre requêtes (CTE, fonctions de fenêtre `LAG` et `RANK`, médianes, agrégats filtrés) :
-- **Évolution annuelle :** le prix médian culmine en 2022 (2 340 €/m²), puis baisse de 3,8 % en 2023 et de 2,7 % en 2024, avec la hausse des taux d'intérêt. Il se stabilise ensuite autour de 2 190 à 2 200 €/m², soit 6,5 % sous le pic. Les volumes chutent de 26 % entre 2022 et 2023.
-- **Communes les plus chères :** les 10 premières sont toutes au sud du département, près de Paris (Chantilly, Lamorlaye, Gouvieux, Senlis…).
-- **Décote des passoires commune par commune :** 22 communes sur 30 montrent une décote, mais les écarts varient fortement sur les petits échantillons (de −41 % à +13 %). C'est ce qui justifie la régression.
+`sql/analyses.sql` contains four queries (CTEs, `LAG` and `RANK` window functions, medians, filtered aggregates):
+- **Year-on-year trend:** the median price peaks in 2022 (€2,340/m²), then falls by 3.8% in 2023 and 2.7% in 2024, as interest rates rose. It then levels off around €2,190 to €2,200/m², 6.5% below the peak. Sales volumes drop by 26% between 2022 and 2023.
+- **Most expensive municipalities:** the top 10 are all in the south of the department, near Paris (Chantilly, Lamorlaye, Gouvieux, Senlis…).
+- **Discount for F and G houses, municipality by municipality:** 22 municipalities out of 30 show a discount, but gaps vary widely on small samples (from −41% to +13%). This is why a regression is needed.
 
-### 6. Régression
+### 6. Regression
 
-Régression linéaire (statsmodels) du logarithme du prix au m² sur :
-- l'étiquette DPE, avec D comme référence ;
-- la période de construction ;
-- le logarithme de la surface ;
-- l'année de vente ;
-- la commune (effets fixes).
+Linear regression (statsmodels) of the log of the price per m² on:
+- the DPE rating, with D as the reference;
+- the construction period;
+- the log of the floor area;
+- the year of sale;
+- the municipality (fixed effects).
 
-Les erreurs standards sont regroupées par commune. R² : 0,49.
+Standard errors are clustered by municipality. R²: 0.49.
 
-### 7. Modèle de prédiction
+### 7. Prediction model
 
-Un gradient boosting (`HistGradientBoostingRegressor` de scikit-learn) estime le prix au m² d'une vente. Il est comparé à une référence simple : le prix médian de la commune. Évaluation sur 20 % des ventes, mises de côté :
+A gradient boosting model (scikit-learn `HistGradientBoostingRegressor`) estimates the price per m² of a sale. It is compared with a simple baseline: the median price of the municipality. Evaluation on a 20% hold-out set:
 
-| Méthode | Erreur moyenne | Erreur moyenne en % |
+| Method | Mean absolute error | Mean absolute percentage error |
 |---|---|---|
-| Référence : médiane de la commune | 454 €/m² | 23,8 % |
-| Gradient boosting | 362 €/m² | 19,0 % |
+| Baseline: municipality median | €454/m² | 23.8% |
+| Gradient boosting | €362/m² | 19.0% |
 
-Les variables les plus utiles au modèle sont l'emplacement (latitude, puis longitude) et la surface. Le DPE arrive ensuite, au même niveau que la période de construction : son effet est réel, mais faible à côté de l'écart de prix entre le nord et le sud du département.
+The most useful features are location (latitude, then longitude) and floor area. The DPE rating comes next, on par with the construction period: its effect is real, but small compared with the price gap between the north and the south of the department.
 
-## Limites
+## Limitations
 
-- **Association, pas causalité.** Une maison G est souvent une maison à rénover dans son ensemble. La décote mesure donc « DPE et état général », pas l'effet de l'étiquette seule.
-- **59 % des ventes n'ont pas de DPE relié.** La base DPE actuelle ne démarre qu'en juillet 2021, et certaines adresses sont imprécises. Les ventes reliées restent toutefois représentatives en prix.
-- **Variables absentes :** état du bien, terrain exact, exposition, rue. Le R² de 0,49 et l'erreur de 19 % du modèle reflètent ces manques.
-- **Prix courants**, sans correction de l'inflation. 2021 et 2026 ne couvrent que des demi-années.
+- **Association, not causation.** A G-rated house often needs renovation overall. The discount therefore measures "energy rating and general condition", not the effect of the rating alone.
+- **59% of sales have no matched certificate.** The current DPE database only starts in July 2021, and some addresses are imprecise. Matched sales remain representative in terms of price.
+- **Missing variables:** condition of the property, exact land, orientation, street. The R² of 0.49 and the model's 19% error reflect these gaps.
+- **Nominal prices**, not adjusted for inflation. 2021 and 2026 only cover half-years.
 
-## Structure du dépôt
+## Repository structure
 
 ```
 dvf-dpe-oise/
 ├── src/
-│   ├── extraire_dvf_oise.py    extraction des ventes de l'Oise
-│   ├── extraire_dpe_oise.py    récupération des DPE par l'API de l'ADEME
-│   ├── connexion.py            connexion PostgreSQL partagée
-│   ├── charger_postgres.py     chargement des tables et de la vue
-│   └── exporter_tableau.py     export CSV pour Tableau Public
+│   ├── extraire_dvf_oise.py    extracts Oise sales from the national DVF file
+│   ├── extraire_dpe_oise.py    retrieves certificates from the ADEME API
+│   ├── connexion.py            shared PostgreSQL connection
+│   ├── charger_postgres.py     loads the tables and the view
+│   └── exporter_tableau.py     CSV export for Tableau Public
 ├── notebooks/
-│   └── 01_exploration.ipynb    exploration, nettoyage, jointure, régression, modèle
+│   └── 01_exploration.ipynb    exploration, cleaning, join, regression, model
 ├── sql/
-│   └── analyses.sql            vue et requêtes d'analyse
-├── reports/                    résultats de la régression et du modèle (CSV)
-└── images/                     capture du tableau de bord
+│   └── analyses.sql            view and analysis queries
+├── reports/                    regression and model results (CSV)
+└── images/                     dashboard screenshot
 ```
 
-Les données (`data/`) ne sont pas versionnées : elles se régénèrent avec les scripts.
+Data (`data/`) is not versioned: it can be regenerated with the scripts. Code, column names and comments are in French, like the source data.
 
-## Reproduire le projet
+## Reproducing the project
 
 ```
 python -m venv .venv
@@ -139,21 +141,21 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-1. Télécharger le fichier DVF géolocalisé sur 5 ans depuis [data.gouv.fr](https://www.data.gouv.fr/fr/datasets/demandes-de-valeurs-foncieres-geolocalisees/) et le placer dans `data/raw/dvf/`.
-2. Lancer `python src/extraire_dvf_oise.py`, puis `python src/extraire_dpe_oise.py`.
-3. Exécuter le notebook `notebooks/01_exploration.ipynb`.
-4. Créer la base `dvf_dpe_oise` dans PostgreSQL, puis lancer `python src/charger_postgres.py` et `python src/exporter_tableau.py`.
+1. Download the 5-year geolocated DVF file from [data.gouv.fr](https://www.data.gouv.fr/fr/datasets/demandes-de-valeurs-foncieres-geolocalisees/) and place it in `data/raw/dvf/`.
+2. Run `python src/extraire_dvf_oise.py`, then `python src/extraire_dpe_oise.py`.
+3. Run the notebook `notebooks/01_exploration.ipynb`.
+4. Create the `dvf_dpe_oise` database in PostgreSQL, then run `python src/charger_postgres.py` and `python src/exporter_tableau.py`.
 
-## Outils
+## Tools
 
 Python (pandas, scikit-learn, statsmodels, SQLAlchemy), PostgreSQL, Tableau Public, Git.
 
 ## Sources
 
-- [Demandes de valeurs foncières géolocalisées](https://www.data.gouv.fr/fr/datasets/demandes-de-valeurs-foncieres-geolocalisees/), DGFiP et Etalab
-- [DPE des logements existants](https://data.ademe.fr/datasets/dpe03existant), ADEME
-- [Contours des communes](https://github.com/gregoiredavid/france-geojson), france-geojson
+- [Geolocated property sales (DVF)](https://www.data.gouv.fr/fr/datasets/demandes-de-valeurs-foncieres-geolocalisees/), DGFiP and Etalab
+- [Energy performance certificates for existing homes](https://data.ademe.fr/datasets/dpe03existant), ADEME
+- [Municipality boundaries](https://github.com/gregoiredavid/france-geojson), france-geojson
 
-## Auteur
+## Author
 
 Furkan Mutlu, [furkanmutlu.dev](https://furkanmutlu.dev)
